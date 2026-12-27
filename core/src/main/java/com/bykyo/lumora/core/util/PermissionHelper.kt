@@ -1,0 +1,84 @@
+package com.bykyo.lumora.core.util
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.PowerManager
+import android.provider.Settings
+import com.bykyo.lumora.core.service.LumoraNotificationListenerService
+
+data class InstalledAppInfo(
+    val packageName: String,
+    val label: String,
+    val isSystemApp: Boolean,
+)
+
+object PermissionHelper {
+
+    fun isNotificationListenerEnabled(context: Context): Boolean {
+        val enabledListeners = Settings.Secure.getString(
+            context.contentResolver,
+            "enabled_notification_listeners",
+        ) ?: return false
+        val expectedComponent = ComponentName(context, LumoraNotificationListenerService::class.java)
+            .flattenToString()
+        return enabledListeners.split(':').any { entry ->
+            entry.equals(expectedComponent, ignoreCase = true) ||
+                entry.contains(context.packageName, ignoreCase = true)
+        }
+    }
+
+    fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+        return pm.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
+    fun notificationAccessSettingsIntent(): Intent =
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun batteryOptimizationSettingsIntent(context: Context): Intent {
+        return Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    fun appDetailsSettingsIntent(context: Context): Intent =
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:${context.packageName}")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+
+    fun readBatteryState(context: Context): Pair<Int, Boolean> {
+        val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val percent = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.coerceIn(0, 100) ?: 100
+        val charging = bm?.isCharging ?: false
+        return percent to charging
+    }
+
+    fun loadInstalledApps(context: Context, includeSystemApps: Boolean = false): List<InstalledAppInfo> {
+        val pm = context.packageManager
+        val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
+        return apps
+            .filter { info ->
+                info.packageName != context.packageName &&
+                    (includeSystemApps || (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0 ||
+                        pm.getLaunchIntentForPackage(info.packageName) != null)
+            }
+            .map { info ->
+                InstalledAppInfo(
+                    packageName = info.packageName,
+                    label = pm.getApplicationLabel(info).toString(),
+                    isSystemApp = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
+                )
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+    }
+}
