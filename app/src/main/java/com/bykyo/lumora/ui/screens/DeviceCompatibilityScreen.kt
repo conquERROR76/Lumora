@@ -157,13 +157,22 @@ fun DeviceCompatibilityScreen(
                 )
             }
             Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { PermissionHelper.openAutoStartSettings(context) },
+                    border = BorderStroke(1.dp, BykyoColors.AccentPrimary),
+                ) {
+                    Text(strings.openAutoStartSettings, color = BykyoColors.AccentPrimary, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
             OutlinedButton(
                 onClick = {
                     runCatching { context.startActivity(PermissionHelper.appDetailsSettingsIntent(context)) }
                 },
                 border = BorderStroke(1.dp, BykyoColors.BorderSubtle),
             ) {
-                Text(strings.openAppSettings, color = BykyoColors.AccentPrimary)
+                Text(strings.openAppSettings, color = BykyoColors.TextPrimary, style = MaterialTheme.typography.labelMedium)
             }
         }
 

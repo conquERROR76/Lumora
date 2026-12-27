@@ -109,7 +109,11 @@ fun DashboardScreen(
                     },
                 )
                 StatusPill(
-                    text = profile.displayName.get(strings.isEnglish),
+                    text = if (settings.manualBrandOverride == null) {
+                        detectedDevice.brandBadgeLabel
+                    } else {
+                        profile.displayName.get(strings.isEnglish)
+                    },
                     dotColor = BykyoColors.AccentPrimary,
                 )
             }

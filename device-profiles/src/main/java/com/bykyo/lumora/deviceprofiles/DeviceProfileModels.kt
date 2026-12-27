@@ -69,4 +69,26 @@ data class DetectedDeviceInfo(
                 "$cleanMfg $cleanModel".trim()
             }
         }
+
+    /** Exact user-facing brand/sub-brand label (e.g., Redmi, POCO, Samsung, Vivo, Oppo, Pixel). */
+    val brandBadgeLabel: String
+        get() {
+            val raw = "$brandRaw $model".lowercase()
+            return when {
+                raw.contains("poco") -> "POCO"
+                raw.contains("redmi") -> "Redmi"
+                detectedBrand == DeviceBrand.SAMSUNG -> "Samsung"
+                detectedBrand == DeviceBrand.XIAOMI -> "Xiaomi"
+                detectedBrand == DeviceBrand.GOOGLE_PIXEL -> "Google Pixel"
+                detectedBrand == DeviceBrand.HONOR -> "Honor"
+                detectedBrand == DeviceBrand.HUAWEI -> "Huawei"
+                detectedBrand == DeviceBrand.OPPO -> "Oppo"
+                detectedBrand == DeviceBrand.ONEPLUS -> "OnePlus"
+                detectedBrand == DeviceBrand.REALME -> "Realme"
+                detectedBrand == DeviceBrand.VIVO -> "Vivo"
+                detectedBrand == DeviceBrand.NOTHING -> "Nothing"
+                detectedBrand == DeviceBrand.MOTOROLA -> "Motorola"
+                else -> brandRaw.ifBlank { manufacturer }.replaceFirstChar { it.uppercase() }
+            }
+        }
 }

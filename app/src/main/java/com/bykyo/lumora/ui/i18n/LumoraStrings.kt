@@ -127,6 +127,7 @@ data class LumoraStrings(
     // Device Profile & Compatibility Test
     val brandGuideTitle: String,
     val openAppSettings: String,
+    val openAutoStartSettings: String,
     val verificationTitle: String,
     val verificationDisclaimer: String,
     val test1LockScreen: String,
@@ -310,6 +311,7 @@ data class LumoraStrings(
 
             brandGuideTitle = "Markaya Özel Pil & İzin Rehberi",
             openAppSettings = "Uygulama Ayarlarını Aç",
+            openAutoStartSettings = "Otomatik Başlatma (Arka Plan Koruması)",
             verificationTitle = "4 Kritik Gerçek Cihaz Doğrulama Testi",
             verificationDisclaimer = "Emülatör testi yeterli değildir. Gerçek AMOLED panelde test edip sonuçları işaretleyin.",
             test1LockScreen = "1. Kilit ekranını göstermeden saf siyah katmanda ışık yandı",
@@ -448,6 +450,7 @@ data class LumoraStrings(
 
             brandGuideTitle = "Brand-Specific Battery & Permission Guide",
             openAppSettings = "Open App Settings",
+            openAutoStartSettings = "Auto-Start (Keep Alive in Background)",
             verificationTitle = "4 Critical Physical-Device Checks",
             verificationDisclaimer = "Emulator tests are not enough. Verify on a real AMOLED device and check off each result.",
             test1LockScreen = "1. Light displays on pure black layer without showing lock screen UI",

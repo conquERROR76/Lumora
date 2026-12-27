@@ -25,6 +25,8 @@ class DeviceDetectorTest {
         val poco = DeviceDetector.detect("Xiaomi", "POCO", "POCO F6", 34, "14")
         assertEquals(DeviceBrand.XIAOMI, redmi.detectedBrand)
         assertEquals(DeviceBrand.XIAOMI, poco.detectedBrand)
+        assertEquals("Redmi", redmi.brandBadgeLabel)
+        assertEquals("POCO", poco.brandBadgeLabel)
     }
 
     @Test

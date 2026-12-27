@@ -2,6 +2,8 @@ package com.bykyo.lumora.core.display
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -37,7 +39,13 @@ class AmoledLightActivity : ComponentActivity() {
     private var sessionStartMillis: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        disableTransitions()
         super.onCreate(savedInstanceState)
+        // Clear any temporary full-screen trigger notification immediately so it never lingers on AOD
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+        nm?.cancel(7701)
+        window.setBackgroundDrawable(ColorDrawable(Color.BLACK))
+
         repository = LumoraPreferencesRepository.getInstance(this)
         sensorMonitor = PocketAndFaceDownMonitor(this)
         sessionStartMillis = System.currentTimeMillis()
@@ -139,6 +147,17 @@ class AmoledLightActivity : ComponentActivity() {
     private fun finishSafely() {
         if (!isFinishing) {
             finish()
+            disableTransitions()
+        }
+    }
+
+    private fun disableTransitions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        } else {
+            @Suppress("DEPRECATION")
+            overridePendingTransition(0, 0)
         }
     }
 

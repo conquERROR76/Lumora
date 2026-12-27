@@ -5,7 +5,7 @@
 **Bildirimlerine ışık kat. — Rootsuz, marka profilli AMOLED bildirim ışığı uygulaması.**  
 *Light up your notifications. — Rootless, device-profile-aware AMOLED notification light for Android.*
 
-[![Release](https://img.shields.io/badge/Release-v0.2.0--alpha-FFDD00?style=for-the-badge&labelColor=0D0D0F)](https://github.com/conquERROR76/Lumora/releases/tag/v0.2.0-alpha)
+[![Release](https://img.shields.io/badge/Release-v0.3.0--alpha-FFDD00?style=for-the-badge&labelColor=0D0D0F)](https://github.com/conquERROR76/Lumora/releases/tag/v0.3.0-alpha)
 [![Theme](https://img.shields.io/badge/bykyo-Brand%20Theme-FFDD00?style=for-the-badge&labelColor=18181D)](./UI_DESIGN_GUIDE.md)
 [![Language](https://img.shields.io/badge/Language-TR%20%7C%20EN-F5F5F7?style=for-the-badge&labelColor=0D0D0F)](./PROJECT_SPEC.md)
 [![License](https://img.shields.io/badge/License-MIT-F5F5F7?style=for-the-badge&labelColor=18181D)](./LICENSE)
@@ -22,7 +22,7 @@
 
 ## Ekran Görüntüleri
 
-> Tüm görseller doğrudan çalışan **Lumora v0.2.0-alpha** uygulamasından alınmıştır.
+> Tüm görseller doğrudan çalışan **Lumora v0.3.0-alpha** uygulamasından alınmıştır.
 
 | Ana Kontrol Paneli | 8 Işık Stili & Konum | Gölge / Hale & Kalınlık | Uygulama Bazlı Renk & Şekil |
 | :---: | :---: | :---: | :---: |
@@ -68,7 +68,7 @@ flowchart LR
 
 ## Kurulum & Test
 
-1. [Releases](https://github.com/conquERROR76/Lumora/releases/tag/v0.2.0-alpha) sayfasından `Lumora-v0.2.0-alpha-debug.apk` dosyasını indirin veya projeyi Android Studio ile açıp derleyin:
+1. [Releases](https://github.com/conquERROR76/Lumora/releases/tag/v0.3.0-alpha) sayfasından `Lumora-v0.3.0-alpha-debug.apk` dosyasını indirin veya projeyi Android Studio ile açıp derleyin:
    ```powershell
    .\gradlew.bat :device-profiles:testDebugUnitTest :core:testDebugUnitTest :app:assembleDebug
    ```

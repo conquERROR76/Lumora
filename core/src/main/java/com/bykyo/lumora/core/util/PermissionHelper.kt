@@ -63,6 +63,34 @@ object PermissionHelper {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
+    /**
+     * Attempts to open OEM Auto-Start / Background protection settings (HyperOS/MIUI, Honor,
+     * Oppo/OnePlus/Realme, Vivo), falling back cleanly to App Details if unavailable.
+     */
+    fun openAutoStartSettings(context: Context) {
+        val candidates = listOf(
+            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            ComponentName("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+            ComponentName("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"),
+            ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"),
+            ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+        )
+        for (component in candidates) {
+            val intent = Intent().apply {
+                this.component = component
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            val resolved = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            if (resolved != null) {
+                val started = runCatching { context.startActivity(intent); true }.getOrDefault(false)
+                if (started) return
+            }
+        }
+        runCatching { context.startActivity(appDetailsSettingsIntent(context)) }
+    }
+
     fun readBatteryState(context: Context): Pair<Int, Boolean> {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         val percent = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.coerceIn(0, 100) ?: 100

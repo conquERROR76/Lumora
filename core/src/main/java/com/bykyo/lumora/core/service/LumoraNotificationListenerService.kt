@@ -4,9 +4,15 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -26,24 +32,75 @@ import java.util.Calendar
 class LumoraNotificationListenerService : NotificationListenerService() {
 
     private lateinit var repository: LumoraPreferencesRepository
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var screenOffReceiverRegistered = false
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_SCREEN_OFF) return
+            val settings = repository.settings.value
+            if (!settings.masterEnabled) return
+
+            // If unread notifications still exist when the user locks the screen again,
+            // re-display the AMOLED light after a short settle delay (after OEM lock transition).
+            mainHandler.removeCallbacks(retriggerOnScreenOffRunnable)
+            if (ActiveNotificationStore.activeNotifications.value.isNotEmpty()) {
+                Log.i(TAG, "Screen turned off with ${ActiveNotificationStore.activeNotifications.value.size} unread notifications; scheduling AMOLED re-show")
+                mainHandler.postDelayed(retriggerOnScreenOffRunnable, 350L)
+            }
+        }
+    }
+
+    private val retriggerOnScreenOffRunnable = Runnable {
+        val settings = repository.settings.value
+        if (!settings.masterEnabled) return@Runnable
+        if (ActiveNotificationStore.activeNotifications.value.isEmpty()) return@Runnable
+        if (shouldTriggerAmoledLight(settings)) {
+            launchAmoledLightOverlay()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        return START_STICKY
+    }
 
     override fun onCreate() {
         super.onCreate()
         repository = LumoraPreferencesRepository.getInstance(this)
         ensureTriggerChannel()
+        registerScreenOffReceiver()
         Log.i(TAG, "LumoraNotificationListenerService created")
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(retriggerOnScreenOffRunnable)
+        unregisterScreenOffReceiver()
+        super.onDestroy()
     }
 
     override fun onListenerConnected() {
         super.onListenerConnected()
         ActiveNotificationStore.setListenerConnected(true)
-        Log.i(TAG, "NotificationListener connected")
+        syncExistingNotifications()
+        Log.i(TAG, "NotificationListener connected (synced=${ActiveNotificationStore.activeNotifications.value.size})")
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
         ActiveNotificationStore.setListenerConnected(false)
-        Log.i(TAG, "NotificationListener disconnected")
+        Log.w(TAG, "NotificationListener disconnected; requesting rebind")
+        runCatching {
+            requestRebind(ComponentName(this, LumoraNotificationListenerService::class.java))
+        }
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        Log.i(TAG, "Task removed from Recents; keeping listener bound")
+        runCatching {
+            requestRebind(ComponentName(this, LumoraNotificationListenerService::class.java))
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -56,41 +113,8 @@ class LumoraNotificationListenerService : NotificationListenerService() {
             return
         }
 
-        val notification = sbn.notification ?: return
-        if (settings.ignoreOngoingNotifications &&
-            (sbn.isOngoing || (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0)
-        ) {
-            return
-        }
-
-        val importance = currentRanking?.let { rankingMap ->
-            val ranking = Ranking()
-            if (rankingMap.getRanking(sbn.key, ranking)) ranking.importance else 3
-        } ?: 3
-
-        if (!NotificationColorResolver.passesPriorityFilter(settings.priorityFilter, importance)) {
-            Log.d(TAG, "Filtered out by priority: pkg=${sbn.packageName} importance=$importance")
-            return
-        }
-
-        val extras = notification.extras
-        val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val resolved = NotificationColorResolver.resolveAppearanceOrNull(
-            settings = settings,
-            packageName = sbn.packageName,
-            titleOrSender = title,
-        ) ?: return
-
-        ActiveNotificationStore.upsert(
-            ActiveNotificationItem(
-                key = sbn.key,
-                packageName = sbn.packageName,
-                title = title.ifBlank { sbn.packageName },
-                colorArgb = resolved.colorArgb,
-                lightStyle = resolved.lightStyle,
-                postedAtMillis = sbn.postTime,
-            ),
-        )
+        val item = convertToActiveItemOrNull(sbn, settings) ?: return
+        ActiveNotificationStore.upsert(item)
 
         if (!shouldTriggerAmoledLight(settings)) return
 
@@ -102,7 +126,59 @@ class LumoraNotificationListenerService : NotificationListenerService() {
         if (sbn == null) return
         if (sbn.packageName == packageName) return
         val becameEmpty = ActiveNotificationStore.remove(sbn.key)
+        if (becameEmpty) {
+            mainHandler.removeCallbacks(retriggerOnScreenOffRunnable)
+        }
         Log.i(TAG, "Notification removed: pkg=${sbn.packageName}, queueEmpty=$becameEmpty")
+    }
+
+    private fun syncExistingNotifications() {
+        val settings = repository.settings.value
+        val existing = runCatching { activeNotifications?.toList().orEmpty() }.getOrDefault(emptyList())
+        existing.forEach { sbn ->
+            if (sbn.packageName != packageName) {
+                convertToActiveItemOrNull(sbn, settings)?.let { ActiveNotificationStore.upsert(it) }
+            }
+        }
+    }
+
+    private fun convertToActiveItemOrNull(
+        sbn: StatusBarNotification,
+        settings: LumoraSettings,
+    ): ActiveNotificationItem? {
+        val notification = sbn.notification ?: return null
+        if (settings.ignoreOngoingNotifications &&
+            (sbn.isOngoing || (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0)
+        ) {
+            return null
+        }
+
+        val importance = currentRanking?.let { rankingMap ->
+            val ranking = Ranking()
+            if (rankingMap.getRanking(sbn.key, ranking)) ranking.importance else 3
+        } ?: 3
+
+        if (!NotificationColorResolver.passesPriorityFilter(settings.priorityFilter, importance)) {
+            Log.d(TAG, "Filtered out by priority: pkg=${sbn.packageName} importance=$importance")
+            return null
+        }
+
+        val extras = notification.extras
+        val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val resolved = NotificationColorResolver.resolveAppearanceOrNull(
+            settings = settings,
+            packageName = sbn.packageName,
+            titleOrSender = title,
+        ) ?: return null
+
+        return ActiveNotificationItem(
+            key = sbn.key,
+            packageName = sbn.packageName,
+            title = title.ifBlank { sbn.packageName },
+            colorArgb = resolved.colorArgb,
+            lightStyle = resolved.lightStyle,
+            postedAtMillis = sbn.postTime,
+        )
     }
 
     private fun shouldTriggerAmoledLight(settings: LumoraSettings): Boolean {
@@ -153,7 +229,6 @@ class LumoraNotificationListenerService : NotificationListenerService() {
     private fun launchAmoledLightOverlay() {
         val intent = AmoledLightActivity.createLaunchIntent(this, previewMode = false)
 
-        // Acquire brief wake lock to ensure screen transition completes on deep Doze wakeups
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
         @Suppress("DEPRECATION")
         val wakeLock = pm?.newWakeLock(
@@ -171,13 +246,12 @@ class LumoraNotificationListenerService : NotificationListenerService() {
 
         Log.i(TAG, "launchAmoledLightOverlay direct=$launchedDirect canDrawOverlays=${PermissionHelper.canDrawOverlays(this)}")
 
-        // Also trigger silent full-screen intent fallback when overlay permission isn't granted
         if (!PermissionHelper.canDrawOverlays(this)) {
             postFullScreenFallback(intent)
         }
     }
 
-    private fun postFullScreenFallback(activityIntent: android.content.Intent) {
+    private fun postFullScreenFallback(activityIntent: Intent) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val fullScreenPendingIntent = PendingIntent.getActivity(
             this,
@@ -192,7 +266,7 @@ class LumoraNotificationListenerService : NotificationListenerService() {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setSilent(true)
             .setAutoCancel(true)
-            .setTimeoutAfter(2500L)
+            .setTimeoutAfter(1500L)
             .setFullScreenIntent(fullScreenPendingIntent, true)
             .build()
 
@@ -201,6 +275,24 @@ class LumoraNotificationListenerService : NotificationListenerService() {
         }.onFailure { e ->
             Log.w(TAG, "FullScreenIntent fallback failed: ${e.message}")
         }
+    }
+
+    private fun registerScreenOffReceiver() {
+        if (screenOffReceiverRegistered) return
+        val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(screenOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(screenOffReceiver, filter)
+        }
+        screenOffReceiverRegistered = true
+    }
+
+    private fun unregisterScreenOffReceiver() {
+        if (!screenOffReceiverRegistered) return
+        runCatching { unregisterReceiver(screenOffReceiver) }
+        screenOffReceiverRegistered = false
     }
 
     private fun ensureTriggerChannel() {
