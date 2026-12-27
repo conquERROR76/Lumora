@@ -171,6 +171,7 @@ fun LumoraSliderRow(
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
+    stepAmount: Float? = null,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -182,12 +183,32 @@ fun LumoraSliderRow(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = BykyoColors.TextPrimary,
+                modifier = Modifier.weight(1f),
             )
-            Text(
-                text = valueText,
-                style = MaterialTheme.typography.labelLarge,
-                color = BykyoColors.AccentPrimary,
-            )
+            if (stepAmount != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StepChip(text = "−") {
+                        onValueChange((value - stepAmount).coerceIn(valueRange.start, valueRange.endInclusive))
+                    }
+                    Text(
+                        text = valueText,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = BykyoColors.AccentPrimary,
+                    )
+                    StepChip(text = "+") {
+                        onValueChange((value + stepAmount).coerceIn(valueRange.start, valueRange.endInclusive))
+                    }
+                }
+            } else {
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = BykyoColors.AccentPrimary,
+                )
+            }
         }
         Slider(
             value = value,
@@ -198,6 +219,112 @@ fun LumoraSliderRow(
                 activeTrackColor = BykyoColors.AccentPrimary,
                 inactiveTrackColor = BykyoColors.BgElevated,
             ),
+        )
+    }
+}
+
+@Composable
+private fun StepChip(
+    text: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = BykyoColors.BgElevated,
+        border = BorderStroke(1.dp, BykyoColors.BorderSubtle),
+        modifier = Modifier
+            .size(26.dp)
+            .clickable(onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = BykyoColors.TextPrimary,
+            )
+        }
+    }
+}
+
+@Composable
+fun RgbColorPickerPanel(
+    colorArgb: Long,
+    onColorChanged: (Long) -> Unit,
+) {
+    val r = ((colorArgb shr 16) and 0xFF).toInt()
+    val g = ((colorArgb shr 8) and 0xFF).toInt()
+    val b = (colorArgb and 0xFF).toInt()
+    val hex = String.format("#%02X%02X%02X", r, g, b)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BykyoColors.BgElevated, RoundedCornerShape(12.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color(colorArgb))
+                        .border(1.dp, BykyoColors.BorderSubtle, CircleShape),
+                )
+                Text(hex, style = MaterialTheme.typography.labelLarge, color = BykyoColors.TextPrimary)
+            }
+            Text("RGB($r, $g, $b)", style = MaterialTheme.typography.labelMedium, color = BykyoColors.TextSecondary)
+        }
+
+        RgbChannelSlider("R", r, Color(0xFFEF4444)) { newR ->
+            onColorChanged(0xFF000000L or (newR.toLong() shl 16) or (g.toLong() shl 8) or b.toLong())
+        }
+        RgbChannelSlider("G", g, Color(0xFF22C55E)) { newG ->
+            onColorChanged(0xFF000000L or (r.toLong() shl 16) or (newG.toLong() shl 8) or b.toLong())
+        }
+        RgbChannelSlider("B", b, Color(0xFF38BDF8)) { newB ->
+            onColorChanged(0xFF000000L or (r.toLong() shl 16) or (g.toLong() shl 8) or newB.toLong())
+        }
+    }
+}
+
+@Composable
+private fun RgbChannelSlider(
+    channel: String,
+    value: Int,
+    accent: Color,
+    onValueChange: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(channel, style = MaterialTheme.typography.labelMedium, color = accent, modifier = Modifier.width(16.dp))
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onValueChange(it.toInt().coerceIn(0, 255)) },
+            valueRange = 0f..255f,
+            modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = BykyoColors.BgPrimary,
+            ),
+        )
+        Text(
+            text = value.toString().padStart(3, ' '),
+            style = MaterialTheme.typography.labelMedium,
+            color = BykyoColors.TextSecondary,
+            modifier = Modifier.width(30.dp),
         )
     }
 }

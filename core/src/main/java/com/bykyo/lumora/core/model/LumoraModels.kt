@@ -15,6 +15,8 @@ enum class LightStyle(val id: String) {
     EDGE_GLOW("edge_glow"),
     BREATHING_DOT("breathing_dot"),
     DOUBLE_PULSE("double_pulse"),
+    STAR_SPARKLE("star_sparkle"),
+    SIDE_BARS("side_bars"),
 }
 
 enum class NotificationPriorityFilter(val id: String) {
@@ -28,6 +30,7 @@ data class AppColorRule(
     val appLabel: String,
     val colorArgb: Long,
     val enabled: Boolean = true,
+    val lightStyleOverride: LightStyle? = null,
 )
 
 data class ContactColorRule(
@@ -35,6 +38,7 @@ data class ContactColorRule(
     val contactQuery: String,
     val colorArgb: Long,
     val enabled: Boolean = true,
+    val lightStyleOverride: LightStyle? = null,
 )
 
 data class DeviceVerificationChecks(
@@ -51,13 +55,17 @@ data class LumoraSettings(
     val manualBrandOverride: DeviceBrand? = null,
     val compatibilityTier: CompatibilityTier = CompatibilityTier.DEDICATED_AMOLED,
 
-    // Light design & position
+    // Light design, position, glow/shadow & stroke
     val lightStyle: LightStyle = LightStyle.CLASSIC_DOT,
     val defaultColorArgb: Long = 0xFFFFDD00L,
     val positionXFraction: Float = 0.50f,
     val positionYFraction: Float = 0.08f,
-    val sizeDp: Float = 26f,
-    val brightnessFraction: Float = 0.45f,
+    val sizeDp: Float = 28f,
+    val brightnessFraction: Float = 0.55f,
+    val glowIntensity: Float = 0.65f,
+    val glowSpread: Float = 2.2f,
+    val strokeWidthDp: Float = 6f,
+    val edgeCornerRadiusDp: Float = 32f,
     val blinkIntervalMs: Int = 1800,
     val animationSpeed: Float = 1.0f,
     val multiNotificationCycle: Boolean = true,
@@ -68,9 +76,10 @@ data class LumoraSettings(
     val showLowBatteryIndicator: Boolean = false,
     val lowBatteryIndicatorColorArgb: Long = 0xFFEF4444L,
 
-    // Filtering & rules
+    // Filtering & per-app/per-contact rules
     val priorityFilter: NotificationPriorityFilter = NotificationPriorityFilter.DEFAULT_AND_HIGH,
     val ignoreOngoingNotifications: Boolean = true,
+    val onlySelectedAppsMode: Boolean = false,
     val appRules: List<AppColorRule> = emptyList(),
     val contactRules: List<ContactColorRule> = emptyList(),
 
@@ -99,5 +108,6 @@ data class ActiveNotificationItem(
     val packageName: String,
     val title: String,
     val colorArgb: Long,
+    val lightStyle: LightStyle = LightStyle.CLASSIC_DOT,
     val postedAtMillis: Long,
 )

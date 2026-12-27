@@ -99,12 +99,14 @@ private fun LumoraRootApp(
 
     var notifAccessGranted by remember { mutableStateOf(PermissionHelper.isNotificationListenerEnabled(context)) }
     var batteryExempt by remember { mutableStateOf(PermissionHelper.isIgnoringBatteryOptimizations(context)) }
+    var overlayGranted by remember { mutableStateOf(PermissionHelper.canDrawOverlays(context)) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 notifAccessGranted = PermissionHelper.isNotificationListenerEnabled(context)
                 batteryExempt = PermissionHelper.isIgnoringBatteryOptimizations(context)
+                overlayGranted = PermissionHelper.canDrawOverlays(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -181,6 +183,7 @@ private fun LumoraRootApp(
                         detectedDevice = detectedDevice,
                         notificationAccessGranted = notifAccessGranted,
                         batteryOptimizationExempt = batteryExempt,
+                        overlayPermissionGranted = overlayGranted,
                         onSelectBrand = { brand ->
                             repository.update { it.copy(manualBrandOverride = brand) }
                         },

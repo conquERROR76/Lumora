@@ -26,6 +26,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -47,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.bykyo.lumora.core.model.AppColorRule
 import com.bykyo.lumora.core.model.ContactColorRule
+import com.bykyo.lumora.core.model.LightStyle
 import com.bykyo.lumora.core.model.LumoraSettings
 import com.bykyo.lumora.core.model.NotificationPriorityFilter
 import com.bykyo.lumora.core.util.InstalledAppInfo
@@ -55,6 +57,8 @@ import com.bykyo.lumora.ui.components.ColorSwatchRow
 import com.bykyo.lumora.ui.components.LumoraCard
 import com.bykyo.lumora.ui.components.LumoraSectionHeader
 import com.bykyo.lumora.ui.components.LumoraToggleRow
+import com.bykyo.lumora.ui.components.RgbColorPickerPanel
+import com.bykyo.lumora.ui.components.StatusPill
 import com.bykyo.lumora.ui.i18n.LumoraStrings
 import com.bykyo.lumora.ui.theme.BykyoColors
 import kotlinx.coroutines.Dispatchers
@@ -71,10 +75,13 @@ fun AppsAndColorsScreen(
     val context = LocalContext.current
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     var searchQuery by remember { mutableStateOf("") }
+    var showOnlyConfigured by remember { mutableStateOf(false) }
     var expandedPackage by remember { mutableStateOf<String?>(null) }
+    var rgbOpenPackage by remember { mutableStateOf<String?>(null) }
 
     var newContactName by remember { mutableStateOf("") }
     var newContactColor by remember { mutableLongStateOf(0xFF38BDF8L) }
+    var newContactStyle by remember { mutableStateOf<LightStyle?>(null) }
 
     LaunchedEffect(Unit) {
         installedApps = withContext(Dispatchers.IO) {
@@ -82,10 +89,15 @@ fun AppsAndColorsScreen(
         }
     }
 
-    val filteredApps = remember(installedApps, searchQuery) {
+    val filteredApps = remember(installedApps, searchQuery, showOnlyConfigured, settings.appRules) {
         val q = searchQuery.trim()
-        if (q.isEmpty()) installedApps else installedApps.filter {
-            it.label.contains(q, ignoreCase = true) || it.packageName.contains(q, ignoreCase = true)
+        installedApps.filter { app ->
+            val matchesQuery = q.isEmpty() ||
+                app.label.contains(q, ignoreCase = true) ||
+                app.packageName.contains(q, ignoreCase = true)
+            val matchesConfigured = !showOnlyConfigured ||
+                settings.appRules.any { it.packageName == app.packageName }
+            matchesQuery && matchesConfigured
         }
     }
 
@@ -105,7 +117,7 @@ fun AppsAndColorsScreen(
             )
         }
 
-        // Priority filter & ongoing toggle
+        // Priority filter, ongoing toggle, and Only Selected Apps mode
         item {
             LumoraCard {
                 Text(
@@ -149,10 +161,19 @@ fun AppsAndColorsScreen(
                         onUpdateSettings { it.copy(ignoreOngoingNotifications = enabled) }
                     },
                 )
+                Spacer(Modifier.height(8.dp))
+                LumoraToggleRow(
+                    title = strings.onlySelectedAppsTitle,
+                    description = strings.onlySelectedAppsDesc,
+                    checked = settings.onlySelectedAppsMode,
+                    onCheckedChange = { enabled ->
+                        onUpdateSettings { it.copy(onlySelectedAppsMode = enabled) }
+                    },
+                )
             }
         }
 
-        // Contact-Based Colors
+        // Contact-Based Colors & Shapes
         item {
             LumoraSectionHeader(strings.contactRulesTitle)
             LumoraCard {
@@ -175,6 +196,24 @@ fun AppsAndColorsScreen(
                     onColorSelected = { newContactColor = it },
                 )
                 Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    StyleOptionChip(
+                        label = strings.useGlobalStyle,
+                        selected = newContactStyle == null,
+                        onClick = { newContactStyle = null },
+                    )
+                    LightStyle.entries.forEach { style ->
+                        StyleOptionChip(
+                            label = strings.lightStyleName(style),
+                            selected = newContactStyle == style,
+                            onClick = { newContactStyle = style },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 Button(
                     onClick = {
                         val trimmed = newContactName.trim()
@@ -184,9 +223,11 @@ fun AppsAndColorsScreen(
                                 contactQuery = trimmed,
                                 colorArgb = newContactColor,
                                 enabled = true,
+                                lightStyleOverride = newContactStyle,
                             )
                             onUpdateSettings { it.copy(contactRules = it.contactRules + rule) }
                             newContactName = ""
+                            newContactStyle = null
                         }
                     },
                     shape = RoundedCornerShape(10.dp),
@@ -220,12 +261,20 @@ fun AppsAndColorsScreen(
                                     .clip(CircleShape)
                                     .background(Color(rule.colorArgb)),
                             )
-                            Text(
-                                text = rule.contactQuery,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = BykyoColors.TextPrimary,
-                                modifier = Modifier.weight(1f),
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = rule.contactQuery,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = BykyoColors.TextPrimary,
+                                )
+                                if (rule.lightStyleOverride != null) {
+                                    Text(
+                                        text = strings.lightStyleName(rule.lightStyleOverride!!),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = BykyoColors.AccentPrimary,
+                                    )
+                                }
+                            }
                             IconButton(
                                 onClick = {
                                     onUpdateSettings { s ->
@@ -245,9 +294,24 @@ fun AppsAndColorsScreen(
             }
         }
 
-        // Installed Apps Search & Header
+        // Installed Apps Search & Filter Chips
         item {
             LumoraSectionHeader("${strings.installedAppsTitle} (${filteredApps.size})")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                StyleOptionChip(
+                    label = strings.filterAllApps,
+                    selected = !showOnlyConfigured,
+                    onClick = { showOnlyConfigured = false },
+                )
+                StyleOptionChip(
+                    label = "${strings.filterConfiguredApps} (${settings.appRules.size})",
+                    selected = showOnlyConfigured,
+                    onClick = { showOnlyConfigured = true },
+                )
+            }
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -265,8 +329,13 @@ fun AppsAndColorsScreen(
 
         items(filteredApps, key = { it.packageName }) { app ->
             val existingRule = settings.appRules.firstOrNull { it.packageName == app.packageName }
-            val enabled = existingRule?.enabled ?: true
+            val enabled = if (settings.onlySelectedAppsMode) {
+                existingRule?.enabled ?: false
+            } else {
+                existingRule?.enabled ?: true
+            }
             val colorArgb = existingRule?.colorArgb ?: settings.defaultColorArgb
+            val styleOverride = existingRule?.lightStyleOverride
             val isExpanded = expandedPackage == app.packageName
 
             LumoraCard(onClick = {
@@ -289,11 +358,24 @@ fun AppsAndColorsScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = BykyoColors.TextPrimary,
                         )
-                        Text(
-                            text = app.packageName,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = BykyoColors.TextSecondary,
-                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = app.packageName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = BykyoColors.TextSecondary,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (styleOverride != null) {
+                                StatusPill(
+                                    text = strings.lightStyleName(styleOverride),
+                                    dotColor = Color(colorArgb),
+                                )
+                            }
+                        }
                     }
                     Switch(
                         checked = enabled,
@@ -306,6 +388,7 @@ fun AppsAndColorsScreen(
                                         appLabel = app.label,
                                         colorArgb = colorArgb,
                                         enabled = nextEnabled,
+                                        lightStyleOverride = styleOverride,
                                     ),
                                 )
                             }
@@ -321,6 +404,12 @@ fun AppsAndColorsScreen(
 
                 if (isExpanded) {
                     Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = strings.appCustomColorLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = BykyoColors.TextSecondary,
+                    )
+                    Spacer(Modifier.height(6.dp))
                     ColorSwatchRow(
                         selectedColorArgb = colorArgb,
                         onColorSelected = { nextColor ->
@@ -332,15 +421,121 @@ fun AppsAndColorsScreen(
                                         appLabel = app.label,
                                         colorArgb = nextColor,
                                         enabled = true,
+                                        lightStyleOverride = styleOverride,
                                     ),
                                 )
                             }
                         },
                     )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            rgbOpenPackage = if (rgbOpenPackage == app.packageName) null else app.packageName
+                        },
+                        border = BorderStroke(1.dp, BykyoColors.BorderSubtle),
+                        shape = RoundedCornerShape(10.dp),
+                    ) {
+                        Text(strings.customRgbToggle, color = BykyoColors.AccentPrimary, style = MaterialTheme.typography.labelMedium)
+                    }
+                    if (rgbOpenPackage == app.packageName) {
+                        Spacer(Modifier.height(8.dp))
+                        RgbColorPickerPanel(
+                            colorArgb = colorArgb,
+                            onColorChanged = { nextColor ->
+                                onUpdateSettings { s ->
+                                    val others = s.appRules.filterNot { it.packageName == app.packageName }
+                                    s.copy(
+                                        appRules = others + AppColorRule(
+                                            packageName = app.packageName,
+                                            appLabel = app.label,
+                                            colorArgb = nextColor,
+                                            enabled = true,
+                                            lightStyleOverride = styleOverride,
+                                        ),
+                                    )
+                                }
+                            },
+                        )
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = strings.appCustomStyleLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = BykyoColors.TextSecondary,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        StyleOptionChip(
+                            label = strings.useGlobalStyle,
+                            selected = styleOverride == null,
+                            onClick = {
+                                onUpdateSettings { s ->
+                                    val others = s.appRules.filterNot { it.packageName == app.packageName }
+                                    s.copy(
+                                        appRules = others + AppColorRule(
+                                            packageName = app.packageName,
+                                            appLabel = app.label,
+                                            colorArgb = colorArgb,
+                                            enabled = true,
+                                            lightStyleOverride = null,
+                                        ),
+                                    )
+                                }
+                            },
+                        )
+                        LightStyle.entries.forEach { style ->
+                            StyleOptionChip(
+                                label = strings.lightStyleName(style),
+                                selected = styleOverride == style,
+                                onClick = {
+                                    onUpdateSettings { s ->
+                                        val others = s.appRules.filterNot { it.packageName == app.packageName }
+                                        s.copy(
+                                            appRules = others + AppColorRule(
+                                                packageName = app.packageName,
+                                                appLabel = app.label,
+                                                colorArgb = colorArgb,
+                                                enabled = true,
+                                                lightStyleOverride = style,
+                                            ),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
 
         item { Spacer(Modifier.height(20.dp)) }
+    }
+}
+
+@Composable
+private fun StyleOptionChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) BykyoColors.AccentPrimary else BykyoColors.BgElevated,
+        border = BorderStroke(
+            1.dp,
+            if (selected) BykyoColors.AccentPrimary else BykyoColors.BorderSubtle,
+        ),
+        modifier = Modifier.clickable(onClick = onClick),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) BykyoColors.AccentOn else BykyoColors.TextPrimary,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        )
     }
 }

@@ -52,6 +52,7 @@ fun SetupWizardScreen(
     detectedDevice: DetectedDeviceInfo,
     notificationAccessGranted: Boolean,
     batteryOptimizationExempt: Boolean,
+    overlayPermissionGranted: Boolean,
     onSelectBrand: (DeviceBrand?) -> Unit,
     onSelectTier: (CompatibilityTier) -> Unit,
     onCompleteSetup: () -> Unit,
@@ -195,6 +196,19 @@ fun SetupWizardScreen(
                 grantActionLabel = strings.grantNow,
                 onClick = {
                     runCatching { context.startActivity(PermissionHelper.batteryOptimizationSettingsIntent(context)) }
+                },
+            )
+
+            Spacer(Modifier.height(14.dp))
+
+            PermissionStepRow(
+                title = strings.overlayPermTitle,
+                description = strings.overlayPermDesc,
+                granted = overlayPermissionGranted,
+                grantedLabel = strings.granted,
+                grantActionLabel = strings.grantNow,
+                onClick = {
+                    runCatching { context.startActivity(PermissionHelper.overlayPermissionSettingsIntent(context)) }
                 },
             )
 

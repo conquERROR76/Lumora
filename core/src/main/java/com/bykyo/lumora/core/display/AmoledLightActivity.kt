@@ -92,11 +92,17 @@ class AmoledLightActivity : ComponentActivity() {
                 faceDownEnabled = settings.faceDownDetectionEnabled,
             )
 
-            val colors = when {
-                isPreviewMode && previewColor != -1L -> listOf(previewColor)
-                isPreviewMode -> listOf(settings.defaultColorArgb, 0xFF38BDF8L, 0xFF22C55EL)
-                activeItems.isNotEmpty() -> activeItems.map { it.colorArgb }.distinct()
-                else -> listOf(settings.defaultColorArgb)
+            val renderItems = when {
+                isPreviewMode && previewColor != -1L -> listOf(LightRenderItem(previewColor, settings.lightStyle))
+                isPreviewMode -> listOf(
+                    LightRenderItem(settings.defaultColorArgb, settings.lightStyle),
+                    LightRenderItem(0xFF38BDF8L, settings.lightStyle),
+                    LightRenderItem(0xFF22C55EL, settings.lightStyle),
+                )
+                activeItems.isNotEmpty() -> activeItems
+                    .map { LightRenderItem(it.colorArgb, it.lightStyle) }
+                    .distinct()
+                else -> listOf(LightRenderItem(settings.defaultColorArgb, settings.lightStyle))
             }
 
             Box(
@@ -112,7 +118,7 @@ class AmoledLightActivity : ComponentActivity() {
                 if (!suppressed) {
                     AmoledLightCanvas(
                         settings = settings,
-                        colorsArgb = colors,
+                        renderItems = renderItems,
                         enableBurnInShift = !isPreviewMode && settings.burnInShiftEnabled,
                     )
                 }

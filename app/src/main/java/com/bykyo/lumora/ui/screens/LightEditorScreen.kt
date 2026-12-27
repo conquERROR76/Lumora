@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.bykyo.lumora.core.display.AmoledLightCanvas
+import com.bykyo.lumora.core.display.LightRenderItem
 import com.bykyo.lumora.core.model.LightStyle
 import com.bykyo.lumora.core.model.LumoraSettings
 import com.bykyo.lumora.ui.components.ColorSwatchRow
@@ -44,6 +46,7 @@ import com.bykyo.lumora.ui.components.LumoraCard
 import com.bykyo.lumora.ui.components.LumoraSectionHeader
 import com.bykyo.lumora.ui.components.LumoraSliderRow
 import com.bykyo.lumora.ui.components.LumoraToggleRow
+import com.bykyo.lumora.ui.components.RgbColorPickerPanel
 import com.bykyo.lumora.ui.i18n.LumoraStrings
 import com.bykyo.lumora.ui.theme.BykyoColors
 import kotlin.math.roundToInt
@@ -57,6 +60,7 @@ fun LightEditorScreen(
     onLaunchFullscreenPreview: () -> Unit,
 ) {
     var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
+    var showCustomRgb by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -76,15 +80,15 @@ fun LightEditorScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(230.dp)
+                .height(240.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .border(1.dp, BykyoColors.BorderSubtle, RoundedCornerShape(18.dp))
                 .onSizeChanged { canvasSize = it }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
                         if (canvasSize.width > 0 && canvasSize.height > 0) {
-                            val nx = (offset.x / canvasSize.width).coerceIn(0.05f, 0.95f)
-                            val ny = (offset.y / canvasSize.height).coerceIn(0.05f, 0.95f)
+                            val nx = (offset.x / canvasSize.width).coerceIn(0.02f, 0.98f)
+                            val ny = (offset.y / canvasSize.height).coerceIn(0.02f, 0.98f)
                             onUpdateSettings { it.copy(positionXFraction = nx, positionYFraction = ny) }
                         }
                     }
@@ -93,8 +97,8 @@ fun LightEditorScreen(
                     detectDragGestures { change, _ ->
                         change.consume()
                         if (canvasSize.width > 0 && canvasSize.height > 0) {
-                            val nx = (change.position.x / canvasSize.width).coerceIn(0.05f, 0.95f)
-                            val ny = (change.position.y / canvasSize.height).coerceIn(0.05f, 0.95f)
+                            val nx = (change.position.x / canvasSize.width).coerceIn(0.02f, 0.98f)
+                            val ny = (change.position.y / canvasSize.height).coerceIn(0.02f, 0.98f)
                             onUpdateSettings { it.copy(positionXFraction = nx, positionYFraction = ny) }
                         }
                     }
@@ -102,10 +106,14 @@ fun LightEditorScreen(
         ) {
             AmoledLightCanvas(
                 settings = settings,
-                colorsArgb = if (settings.multiNotificationCycle) {
-                    listOf(settings.defaultColorArgb, 0xFF38BDF8L, 0xFF22C55EL)
+                renderItems = if (settings.multiNotificationCycle) {
+                    listOf(
+                        LightRenderItem(settings.defaultColorArgb, settings.lightStyle),
+                        LightRenderItem(0xFF38BDF8L, settings.lightStyle),
+                        LightRenderItem(0xFF22C55EL, settings.lightStyle),
+                    )
                 } else {
-                    listOf(settings.defaultColorArgb)
+                    listOf(LightRenderItem(settings.defaultColorArgb, settings.lightStyle))
                 },
                 enableBurnInShift = false,
             )
@@ -122,7 +130,9 @@ fun LightEditorScreen(
 
         Button(
             onClick = onLaunchFullscreenPreview,
-            modifier = Modifier.fillMaxWidth().height(46.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = BykyoColors.AccentPrimary,
@@ -132,7 +142,7 @@ fun LightEditorScreen(
             Text(strings.fullscreenPreview, style = MaterialTheme.typography.labelLarge)
         }
 
-        // Light Style Picker
+        // Light Style Picker (8 Styles) & Default Color + Custom RGB
         LumoraSectionHeader(strings.lightStyleSection)
         LumoraCard {
             FlowRow(
@@ -175,29 +185,84 @@ fun LightEditorScreen(
                     onUpdateSettings { it.copy(defaultColorArgb = color) }
                 },
             )
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { showCustomRgb = !showCustomRgb },
+                border = BorderStroke(1.dp, BykyoColors.BorderSubtle),
+                shape = RoundedCornerShape(10.dp),
+            ) {
+                Text(strings.customRgbToggle, color = BykyoColors.AccentPrimary, style = MaterialTheme.typography.labelMedium)
+            }
+            if (showCustomRgb) {
+                Spacer(Modifier.height(10.dp))
+                RgbColorPickerPanel(
+                    colorArgb = settings.defaultColorArgb,
+                    onColorChanged = { c -> onUpdateSettings { it.copy(defaultColorArgb = c) } },
+                )
+            }
         }
 
-        // Pixel Precision Sliders
+        // Quick Positions + Pixel-Precision Sliders + Glow/Shadow & Stroke Controls
         LumoraCard {
+            Text(
+                text = strings.quickPositionsLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = BykyoColors.TextSecondary,
+            )
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val presets = listOf(
+                    Triple(strings.posCamera, 0.50f, 0.06f),
+                    Triple(strings.posTopLeft, 0.14f, 0.08f),
+                    Triple(strings.posTopRight, 0.86f, 0.08f),
+                    Triple(strings.posCenter, 0.50f, 0.50f),
+                    Triple(strings.posBottom, 0.50f, 0.88f),
+                )
+                presets.forEach { (label, px, py) ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = BykyoColors.BgElevated,
+                        border = BorderStroke(1.dp, BykyoColors.BorderSubtle),
+                        modifier = Modifier.clickable {
+                            onUpdateSettings { it.copy(positionXFraction = px, positionYFraction = py) }
+                        },
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = BykyoColors.TextPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
             LumoraSliderRow(
                 label = strings.positionX,
                 valueText = "${(settings.positionXFraction * 100).roundToInt()}%",
                 value = settings.positionXFraction,
-                valueRange = 0.05f..0.95f,
+                valueRange = 0.02f..0.98f,
+                stepAmount = 0.01f,
                 onValueChange = { v -> onUpdateSettings { it.copy(positionXFraction = v) } },
             )
             LumoraSliderRow(
                 label = strings.positionY,
                 valueText = "${(settings.positionYFraction * 100).roundToInt()}%",
                 value = settings.positionYFraction,
-                valueRange = 0.03f..0.95f,
+                valueRange = 0.02f..0.98f,
+                stepAmount = 0.01f,
                 onValueChange = { v -> onUpdateSettings { it.copy(positionYFraction = v) } },
             )
             LumoraSliderRow(
                 label = strings.lightSize,
                 valueText = "${settings.sizeDp.roundToInt()} dp",
                 value = settings.sizeDp,
-                valueRange = 10f..72f,
+                valueRange = 6f..140f,
+                stepAmount = 2f,
                 onValueChange = { v -> onUpdateSettings { it.copy(sizeDp = v) } },
             )
             LumoraSliderRow(
@@ -207,6 +272,38 @@ fun LightEditorScreen(
                 valueRange = 0.10f..1.0f,
                 onValueChange = { v -> onUpdateSettings { it.copy(brightnessFraction = v) } },
             )
+            LumoraSliderRow(
+                label = strings.glowIntensityLabel,
+                valueText = "${(settings.glowIntensity * 100).roundToInt()}%",
+                value = settings.glowIntensity,
+                valueRange = 0.0f..1.0f,
+                onValueChange = { v -> onUpdateSettings { it.copy(glowIntensity = v) } },
+            )
+            LumoraSliderRow(
+                label = strings.glowSpreadLabel,
+                valueText = "${String.format("%.1f", settings.glowSpread)}x",
+                value = settings.glowSpread,
+                valueRange = 1.0f..4.0f,
+                onValueChange = { v -> onUpdateSettings { it.copy(glowSpread = v) } },
+            )
+            LumoraSliderRow(
+                label = strings.strokeWidthLabel,
+                valueText = "${settings.strokeWidthDp.roundToInt()} dp",
+                value = settings.strokeWidthDp,
+                valueRange = 2f..24f,
+                stepAmount = 1f,
+                onValueChange = { v -> onUpdateSettings { it.copy(strokeWidthDp = v) } },
+            )
+            if (settings.lightStyle == LightStyle.EDGE_GLOW) {
+                LumoraSliderRow(
+                    label = strings.edgeCornerLabel,
+                    valueText = "${settings.edgeCornerRadiusDp.roundToInt()} dp",
+                    value = settings.edgeCornerRadiusDp,
+                    valueRange = 0f..64f,
+                    stepAmount = 2f,
+                    onValueChange = { v -> onUpdateSettings { it.copy(edgeCornerRadiusDp = v) } },
+                )
+            }
             LumoraSliderRow(
                 label = strings.blinkInterval,
                 valueText = "${String.format("%.1f", settings.blinkIntervalMs / 1000f)} sn",

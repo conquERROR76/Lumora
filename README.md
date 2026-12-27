@@ -5,7 +5,7 @@
 **Bildirimlerine ışık kat. — Rootsuz, marka profilli AMOLED bildirim ışığı uygulaması.**  
 *Light up your notifications. — Rootless, device-profile-aware AMOLED notification light for Android.*
 
-[![Release](https://img.shields.io/badge/Release-v0.1.0--alpha-FFDD00?style=for-the-badge&labelColor=0D0D0F)](https://github.com/conquERROR76/Lumora/releases/tag/v0.1.0-alpha)
+[![Release](https://img.shields.io/badge/Release-v0.2.0--alpha-FFDD00?style=for-the-badge&labelColor=0D0D0F)](https://github.com/conquERROR76/Lumora/releases/tag/v0.2.0-alpha)
 [![Theme](https://img.shields.io/badge/bykyo-Brand%20Theme-FFDD00?style=for-the-badge&labelColor=18181D)](./UI_DESIGN_GUIDE.md)
 [![Language](https://img.shields.io/badge/Language-TR%20%7C%20EN-F5F5F7?style=for-the-badge&labelColor=0D0D0F)](./PROJECT_SPEC.md)
 [![License](https://img.shields.io/badge/License-MIT-F5F5F7?style=for-the-badge&labelColor=18181D)](./LICENSE)
@@ -22,11 +22,11 @@
 
 ## Ekran Görüntüleri
 
-> Tüm görseller doğrudan çalışan **Lumora v0.1.0-alpha** uygulamasından alınmıştır.
+> Tüm görseller doğrudan çalışan **Lumora v0.2.0-alpha** uygulamasından alınmıştır.
 
-| Ana Kontrol Paneli | Işık Tasarımı & Konum | Ayarlar & Çift Dil (TR / EN) |
-| :---: | :---: | :---: |
-| <img src="./docs/images/dashboard.png" width="260" alt="Lumora Ana Kontrol Paneli" /> | <img src="./docs/images/light-editor.png" width="260" alt="Lumora Işık Editörü" /> | <img src="./docs/images/settings.png" width="260" alt="Lumora Ayarlar" /> |
+| Ana Kontrol Paneli | 8 Işık Stili & Konum | Gölge / Hale & Kalınlık | Uygulama Bazlı Renk & Şekil |
+| :---: | :---: | :---: | :---: |
+| <img src="./docs/images/dashboard.png" width="210" alt="Lumora Ana Kontrol Paneli" /> | <img src="./docs/images/light-editor.png" width="210" alt="Lumora Işık Editörü" /> | <img src="./docs/images/light-glow.png" width="210" alt="Lumora Gölge ve Hale Ayarları" /> | <img src="./docs/images/apps-rules.png" width="210" alt="Lumora Uygulama Kuralları" /> |
 
 <details>
 <summary>Tablet Yatay Görünümü (1920×1200)</summary>
@@ -43,7 +43,7 @@
 
 - **Rootsuz, Çevrimdışı & Reklamsız:** Root, Magisk, özel ROM veya zorunlu ADB gerektirmez; bildirim verileri cihaz dışına çıkmaz.
 - **Otomatik Cihaz Algılama + 12 Marka Profili:** Samsung (One UI), Xiaomi/Redmi/POCO (HyperOS/MIUI), Google Pixel, Honor (MagicOS), Huawei (EMUI), Oppo (ColorOS), OnePlus (OxygenOS), Realme, Vivo, Nothing, Motorola ve Genel Android için özelleştirilmiş izin/pil rehberi ve 3 kademeli uyumluluk motoru.
-- **6 Işık Stili & Piksel Hassasiyeti:** Klasik LED noktası, kamera halkası, dönen kamera halkası, ekran kenarı aydınlatması (edge glow), nefes alan ışık, çift vuruş; dokunarak/sürükleyerek konumlandırma, boyut, parlaklık, hız, çoklu bildirim renk döngüsü ve uygulama/kişi bazlı renk kuralları.
+- **8 Işık Stili & Tam Kişiselleştirme:** Klasik LED noktası, kamera halkası, dönen kamera halkası, ekran kenarı aydınlatması (edge glow), nefes alan ışık, çift vuruş, yıldız parıltısı ve çift kenar çubuğu; sürükle-bırak + `-`/`+` ince ayarlı konum/boyut (`6–140 dp`), gölge/hale yoğunluğu ve yayılımı, çizgi/halka kalınlığı, köşe yuvarlaklığı, özel RGB renk seçici, "Sadece seçtiğim uygulamalarda yak" modu ve **uygulama/kişi bazlı ayrı renk + ayrı şekil** kuralları.
 - **Pil ve AMOLED Ekran Sağlığı:** Yakınlık sensörüyle cepte algılama, ivmeölçerle yüzüstü algılama, AMOLED yanık (burn-in) önleyici mikro piksel kaydırma, uyku saatleri / Rahatsız Etme ve düşük pil kesicisi.
 - **Çift Dil (TR | EN):** Varsayılan Türkçe ve uygulama içi anlık İngilizce geçişi.
 
@@ -68,7 +68,7 @@ flowchart LR
 
 ## Kurulum & Test
 
-1. [Releases](https://github.com/conquERROR76/Lumora/releases/tag/v0.1.0-alpha) sayfasından `Lumora-v0.1.0-alpha-debug.apk` dosyasını indirin veya projeyi Android Studio ile açıp derleyin:
+1. [Releases](https://github.com/conquERROR76/Lumora/releases/tag/v0.2.0-alpha) sayfasından `Lumora-v0.2.0-alpha-debug.apk` dosyasını indirin veya projeyi Android Studio ile açıp derleyin:
    ```powershell
    .\gradlew.bat :device-profiles:testDebugUnitTest :core:testDebugUnitTest :app:assembleDebug
    ```

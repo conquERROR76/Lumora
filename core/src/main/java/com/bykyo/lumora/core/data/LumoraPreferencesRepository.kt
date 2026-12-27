@@ -73,8 +73,12 @@ class LumoraPreferencesRepository private constructor(context: Context) {
             defaultColorArgb = prefs.getLong(KEY_DEFAULT_COLOR, 0xFFFFDD00L),
             positionXFraction = prefs.getFloat(KEY_POS_X, 0.50f),
             positionYFraction = prefs.getFloat(KEY_POS_Y, 0.08f),
-            sizeDp = prefs.getFloat(KEY_SIZE_DP, 26f),
-            brightnessFraction = prefs.getFloat(KEY_BRIGHTNESS, 0.45f),
+            sizeDp = prefs.getFloat(KEY_SIZE_DP, 28f),
+            brightnessFraction = prefs.getFloat(KEY_BRIGHTNESS, 0.55f),
+            glowIntensity = prefs.getFloat(KEY_GLOW_INTENSITY, 0.65f),
+            glowSpread = prefs.getFloat(KEY_GLOW_SPREAD, 2.2f),
+            strokeWidthDp = prefs.getFloat(KEY_STROKE_WIDTH_DP, 6f),
+            edgeCornerRadiusDp = prefs.getFloat(KEY_EDGE_CORNER_DP, 32f),
             blinkIntervalMs = prefs.getInt(KEY_BLINK_INTERVAL_MS, 1800),
             animationSpeed = prefs.getFloat(KEY_ANIM_SPEED, 1.0f),
             multiNotificationCycle = prefs.getBoolean(KEY_MULTI_CYCLE, true),
@@ -84,6 +88,7 @@ class LumoraPreferencesRepository private constructor(context: Context) {
             lowBatteryIndicatorColorArgb = prefs.getLong(KEY_LOW_BATTERY_COLOR, 0xFFEF4444L),
             priorityFilter = priority,
             ignoreOngoingNotifications = prefs.getBoolean(KEY_IGNORE_ONGOING, true),
+            onlySelectedAppsMode = prefs.getBoolean(KEY_ONLY_SELECTED_APPS, false),
             appRules = decodeAppRules(prefs.getString(KEY_APP_RULES, null)),
             contactRules = decodeContactRules(prefs.getString(KEY_CONTACT_RULES, null)),
             pocketDetectionEnabled = prefs.getBoolean(KEY_POCKET_DETECTION, true),
@@ -126,6 +131,10 @@ class LumoraPreferencesRepository private constructor(context: Context) {
             putFloat(KEY_POS_Y, s.positionYFraction)
             putFloat(KEY_SIZE_DP, s.sizeDp)
             putFloat(KEY_BRIGHTNESS, s.brightnessFraction)
+            putFloat(KEY_GLOW_INTENSITY, s.glowIntensity)
+            putFloat(KEY_GLOW_SPREAD, s.glowSpread)
+            putFloat(KEY_STROKE_WIDTH_DP, s.strokeWidthDp)
+            putFloat(KEY_EDGE_CORNER_DP, s.edgeCornerRadiusDp)
             putInt(KEY_BLINK_INTERVAL_MS, s.blinkIntervalMs)
             putFloat(KEY_ANIM_SPEED, s.animationSpeed)
             putBoolean(KEY_MULTI_CYCLE, s.multiNotificationCycle)
@@ -135,6 +144,7 @@ class LumoraPreferencesRepository private constructor(context: Context) {
             putLong(KEY_LOW_BATTERY_COLOR, s.lowBatteryIndicatorColorArgb)
             putString(KEY_PRIORITY_FILTER, s.priorityFilter.id)
             putBoolean(KEY_IGNORE_ONGOING, s.ignoreOngoingNotifications)
+            putBoolean(KEY_ONLY_SELECTED_APPS, s.onlySelectedAppsMode)
             putString(KEY_APP_RULES, encodeAppRules(s.appRules))
             putString(KEY_CONTACT_RULES, encodeContactRules(s.contactRules))
             putBoolean(KEY_POCKET_DETECTION, s.pocketDetectionEnabled)
@@ -172,6 +182,9 @@ class LumoraPreferencesRepository private constructor(context: Context) {
                     put("label", r.appLabel)
                     put("color", r.colorArgb)
                     put("enabled", r.enabled)
+                    if (r.lightStyleOverride != null) {
+                        put("style", r.lightStyleOverride.id)
+                    }
                 },
             )
         }
@@ -185,12 +198,15 @@ class LumoraPreferencesRepository private constructor(context: Context) {
             buildList {
                 for (i in 0 until arr.length()) {
                     val obj = arr.getJSONObject(i)
+                    val styleId = obj.optString("style", "")
+                    val styleOverride = LightStyle.entries.firstOrNull { it.id == styleId }
                     add(
                         AppColorRule(
                             packageName = obj.getString("pkg"),
                             appLabel = obj.optString("label", obj.getString("pkg")),
                             colorArgb = obj.getLong("color"),
                             enabled = obj.optBoolean("enabled", true),
+                            lightStyleOverride = styleOverride,
                         ),
                     )
                 }
@@ -207,6 +223,9 @@ class LumoraPreferencesRepository private constructor(context: Context) {
                     put("query", r.contactQuery)
                     put("color", r.colorArgb)
                     put("enabled", r.enabled)
+                    if (r.lightStyleOverride != null) {
+                        put("style", r.lightStyleOverride.id)
+                    }
                 },
             )
         }
@@ -220,12 +239,15 @@ class LumoraPreferencesRepository private constructor(context: Context) {
             buildList {
                 for (i in 0 until arr.length()) {
                     val obj = arr.getJSONObject(i)
+                    val styleId = obj.optString("style", "")
+                    val styleOverride = LightStyle.entries.firstOrNull { it.id == styleId }
                     add(
                         ContactColorRule(
                             id = obj.getString("id"),
                             contactQuery = obj.getString("query"),
                             colorArgb = obj.getLong("color"),
                             enabled = obj.optBoolean("enabled", true),
+                            lightStyleOverride = styleOverride,
                         ),
                     )
                 }
@@ -247,6 +269,10 @@ class LumoraPreferencesRepository private constructor(context: Context) {
         private const val KEY_POS_Y = "pos_y"
         private const val KEY_SIZE_DP = "size_dp"
         private const val KEY_BRIGHTNESS = "brightness"
+        private const val KEY_GLOW_INTENSITY = "glow_intensity"
+        private const val KEY_GLOW_SPREAD = "glow_spread"
+        private const val KEY_STROKE_WIDTH_DP = "stroke_width_dp"
+        private const val KEY_EDGE_CORNER_DP = "edge_corner_dp"
         private const val KEY_BLINK_INTERVAL_MS = "blink_interval_ms"
         private const val KEY_ANIM_SPEED = "anim_speed"
         private const val KEY_MULTI_CYCLE = "multi_cycle"
@@ -256,6 +282,7 @@ class LumoraPreferencesRepository private constructor(context: Context) {
         private const val KEY_LOW_BATTERY_COLOR = "low_battery_color"
         private const val KEY_PRIORITY_FILTER = "priority_filter"
         private const val KEY_IGNORE_ONGOING = "ignore_ongoing"
+        private const val KEY_ONLY_SELECTED_APPS = "only_selected_apps"
         private const val KEY_APP_RULES = "app_rules"
         private const val KEY_CONTACT_RULES = "contact_rules"
         private const val KEY_POCKET_DETECTION = "pocket_detection"

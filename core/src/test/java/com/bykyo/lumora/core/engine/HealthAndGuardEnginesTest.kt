@@ -2,6 +2,7 @@ package com.bykyo.lumora.core.engine
 
 import com.bykyo.lumora.core.model.AppColorRule
 import com.bykyo.lumora.core.model.ContactColorRule
+import com.bykyo.lumora.core.model.LightStyle
 import com.bykyo.lumora.core.model.LumoraSettings
 import com.bykyo.lumora.core.model.NotificationPriorityFilter
 import org.junit.Assert.assertEquals
@@ -80,5 +81,42 @@ class HealthAndGuardEnginesTest {
         assertTrue(NotificationColorResolver.passesPriorityFilter(NotificationPriorityFilter.DEFAULT_AND_HIGH, 3))
         assertFalse(NotificationColorResolver.passesPriorityFilter(NotificationPriorityFilter.HIGH_ONLY, 3))
         assertTrue(NotificationColorResolver.passesPriorityFilter(NotificationPriorityFilter.HIGH_ONLY, 4))
+    }
+
+    @Test
+    fun perAppShapeAndOnlySelectedAppsModeWorkCorrectly() {
+        val settings = LumoraSettings(
+            lightStyle = LightStyle.CLASSIC_DOT,
+            onlySelectedAppsMode = true,
+            appRules = listOf(
+                AppColorRule(
+                    packageName = "com.whatsapp",
+                    appLabel = "WhatsApp",
+                    colorArgb = 0xFF22C55EL,
+                    enabled = true,
+                    lightStyleOverride = LightStyle.CAMERA_RING,
+                ),
+            ),
+            contactRules = listOf(
+                ContactColorRule(
+                    id = "c1",
+                    contactQuery = "VIP",
+                    colorArgb = 0xFFFFDD00L,
+                    enabled = true,
+                    lightStyleOverride = LightStyle.STAR_SPARKLE,
+                ),
+            ),
+        )
+
+        val wa = NotificationColorResolver.resolveAppearanceOrNull(settings, "com.whatsapp", "Ali")
+        assertEquals(0xFF22C55EL, wa?.colorArgb)
+        assertEquals(LightStyle.CAMERA_RING, wa?.lightStyle)
+
+        val vip = NotificationColorResolver.resolveAppearanceOrNull(settings, "com.whatsapp", "VIP Mesaj")
+        assertEquals(0xFFFFDD00L, vip?.colorArgb)
+        assertEquals(LightStyle.STAR_SPARKLE, vip?.lightStyle)
+
+        // Unselected app must be blocked in onlySelectedAppsMode
+        assertNull(NotificationColorResolver.resolveAppearanceOrNull(settings, "com.instagram", "Test"))
     }
 }

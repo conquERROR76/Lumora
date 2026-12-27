@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
@@ -31,36 +32,47 @@ import com.bykyo.lumora.core.model.LightStyle
 import com.bykyo.lumora.core.model.LumoraSettings
 import kotlinx.coroutines.delay
 
+data class LightRenderItem(
+    val colorArgb: Long,
+    val style: LightStyle,
+)
+
 /**
- * Pure black (#000000) AMOLED notification light renderer supporting all 6 light styles,
- * multi-notification color cycling, and periodic burn-in micro pixel shifting.
+ * Pure black (#000000) AMOLED notification light renderer supporting 8 light styles,
+ * customizable glow/shadow intensity & spread, stroke width, edge corner radius,
+ * multi-notification color+style cycling, and burn-in micro pixel shifting.
  */
 @Composable
 fun AmoledLightCanvas(
     settings: LumoraSettings,
-    colorsArgb: List<Long>,
+    colorsArgb: List<Long> = listOf(settings.defaultColorArgb),
+    renderItems: List<LightRenderItem>? = null,
     modifier: Modifier = Modifier,
     enableBurnInShift: Boolean = settings.burnInShiftEnabled,
 ) {
-    val activeColors = remember(colorsArgb, settings.defaultColorArgb) {
-        if (colorsArgb.isEmpty()) listOf(settings.defaultColorArgb) else colorsArgb
+    val activeItems = remember(renderItems, colorsArgb, settings.defaultColorArgb, settings.lightStyle) {
+        when {
+            !renderItems.isNullOrEmpty() -> renderItems
+            colorsArgb.isNotEmpty() -> colorsArgb.map { LightRenderItem(it, settings.lightStyle) }
+            else -> listOf(LightRenderItem(settings.defaultColorArgb, settings.lightStyle))
+        }
     }
 
-    var colorIndex by remember(activeColors) { mutableIntStateOf(0) }
+    var itemIndex by remember(activeItems) { mutableIntStateOf(0) }
     var elapsedSec by remember { mutableLongStateOf(0L) }
 
     val cycleDurationMs = (settings.blinkIntervalMs / settings.animationSpeed.coerceIn(0.3f, 3.0f))
         .toInt()
         .coerceIn(450, 6000)
 
-    LaunchedEffect(activeColors, settings.multiNotificationCycle, cycleDurationMs) {
-        if (activeColors.size <= 1 || !settings.multiNotificationCycle) {
-            colorIndex = 0
+    LaunchedEffect(activeItems, settings.multiNotificationCycle, cycleDurationMs) {
+        if (activeItems.size <= 1 || !settings.multiNotificationCycle) {
+            itemIndex = 0
             return@LaunchedEffect
         }
         while (true) {
             delay(cycleDurationMs.toLong())
-            colorIndex = (colorIndex + 1) % activeColors.size
+            itemIndex = (itemIndex + 1) % activeItems.size
         }
     }
 
@@ -86,8 +98,13 @@ fun AmoledLightCanvas(
         label = "lumora_phase",
     )
 
-    val currentColor = Color(activeColors[colorIndex % activeColors.size])
+    val currentItem = activeItems[itemIndex % activeItems.size]
+    val currentColor = Color(currentItem.colorArgb)
+    val currentStyle = currentItem.style
+
     val brightness = settings.brightnessFraction.coerceIn(0.08f, 1.0f)
+    val glowIntensity = settings.glowIntensity.coerceIn(0f, 1f)
+    val glowSpread = settings.glowSpread.coerceIn(1.0f, 4.0f)
     val burnInOffset = BurnInProtectionEngine.computeOffset(
         enabled = enableBurnInShift,
         elapsedSeconds = elapsedSec,
@@ -103,28 +120,32 @@ fun AmoledLightCanvas(
             val shiftX = burnInOffset.dxDp.dp.toPx()
             val shiftY = burnInOffset.dyDp.dp.toPx()
             val center = Offset(
-                x = (size.width * settings.positionXFraction.coerceIn(0.05f, 0.95f)) + shiftX,
-                y = (size.height * settings.positionYFraction.coerceIn(0.03f, 0.95f)) + shiftY,
+                x = (size.width * settings.positionXFraction.coerceIn(0.02f, 0.98f)) + shiftX,
+                y = (size.height * settings.positionYFraction.coerceIn(0.02f, 0.98f)) + shiftY,
             )
-            val radiusPx = (settings.sizeDp.dp.toPx() / 2f).coerceAtLeast(4f)
+            val radiusPx = (settings.sizeDp.dp.toPx() / 2f).coerceAtLeast(3f)
+            val strokePx = settings.strokeWidthDp.dp.toPx().coerceIn(2f, 48f)
 
-            when (settings.lightStyle) {
+            when (currentStyle) {
                 LightStyle.CLASSIC_DOT -> {
                     val pulse = if (phase < 0.65f) 1f else 0.12f
                     val alpha = (brightness * pulse).coerceIn(0.04f, 1f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                currentColor.copy(alpha = alpha),
-                                currentColor.copy(alpha = alpha * 0.45f),
-                                Color.Transparent,
+                    if (glowIntensity > 0.01f) {
+                        val glowRadius = radiusPx * glowSpread
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    currentColor.copy(alpha = alpha * glowIntensity),
+                                    currentColor.copy(alpha = alpha * glowIntensity * 0.4f),
+                                    Color.Transparent,
+                                ),
+                                center = center,
+                                radius = glowRadius,
                             ),
+                            radius = glowRadius,
                             center = center,
-                            radius = radiusPx * 2.1f,
-                        ),
-                        radius = radiusPx * 2.1f,
-                        center = center,
-                    )
+                        )
+                    }
                     drawCircle(
                         color = currentColor.copy(alpha = alpha),
                         radius = radiusPx * 0.72f,
@@ -136,19 +157,22 @@ fun AmoledLightCanvas(
                     val wave = (0.5f - 0.5f * kotlin.math.cos(phase * 2f * Math.PI).toFloat())
                     val alpha = (brightness * (0.15f + 0.85f * wave)).coerceIn(0.05f, 1f)
                     val dynamicRadius = radiusPx * (0.85f + 0.35f * wave)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                currentColor.copy(alpha = alpha),
-                                currentColor.copy(alpha = alpha * 0.35f),
-                                Color.Transparent,
+                    if (glowIntensity > 0.01f) {
+                        val glowRadius = dynamicRadius * glowSpread
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    currentColor.copy(alpha = alpha * glowIntensity),
+                                    currentColor.copy(alpha = alpha * glowIntensity * 0.35f),
+                                    Color.Transparent,
+                                ),
+                                center = center,
+                                radius = glowRadius,
                             ),
+                            radius = glowRadius,
                             center = center,
-                            radius = dynamicRadius * 2.4f,
-                        ),
-                        radius = dynamicRadius * 2.4f,
-                        center = center,
-                    )
+                        )
+                    }
                     drawCircle(
                         color = currentColor.copy(alpha = alpha),
                         radius = dynamicRadius * 0.68f,
@@ -163,18 +187,21 @@ fun AmoledLightCanvas(
                         else -> 0.08f
                     }
                     val alpha = (brightness * pulse).coerceIn(0.04f, 1f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                currentColor.copy(alpha = alpha),
-                                Color.Transparent,
+                    if (glowIntensity > 0.01f) {
+                        val glowRadius = radiusPx * glowSpread
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    currentColor.copy(alpha = alpha * glowIntensity),
+                                    Color.Transparent,
+                                ),
+                                center = center,
+                                radius = glowRadius,
                             ),
+                            radius = glowRadius,
                             center = center,
-                            radius = radiusPx * 2.2f,
-                        ),
-                        radius = radiusPx * 2.2f,
-                        center = center,
-                    )
+                        )
+                    }
                     drawCircle(
                         color = currentColor.copy(alpha = alpha),
                         radius = radiusPx * 0.75f,
@@ -186,13 +213,14 @@ fun AmoledLightCanvas(
                     val wave = 0.35f + 0.65f * (0.5f - 0.5f * kotlin.math.cos(phase * 2f * Math.PI).toFloat())
                     val alpha = (brightness * wave).coerceIn(0.08f, 1f)
                     val ringRadius = radiusPx * 1.15f
-                    val strokePx = (radiusPx * 0.24f).coerceIn(3f, 14f)
-                    drawCircle(
-                        color = currentColor.copy(alpha = alpha * 0.35f),
-                        radius = ringRadius,
-                        center = center,
-                        style = Stroke(width = strokePx * 2.2f),
-                    )
+                    if (glowIntensity > 0.01f) {
+                        drawCircle(
+                            color = currentColor.copy(alpha = alpha * glowIntensity * 0.4f),
+                            radius = ringRadius,
+                            center = center,
+                            style = Stroke(width = strokePx * glowSpread),
+                        )
+                    }
                     drawCircle(
                         color = currentColor.copy(alpha = alpha),
                         radius = ringRadius,
@@ -203,7 +231,6 @@ fun AmoledLightCanvas(
 
                 LightStyle.ROTATING_CAMERA_RING -> {
                     val ringRadius = radiusPx * 1.2f
-                    val strokePx = (radiusPx * 0.26f).coerceIn(3.5f, 14f)
                     val startAngle = phase * 360f
                     drawCircle(
                         color = currentColor.copy(alpha = brightness * 0.16f),
@@ -211,6 +238,17 @@ fun AmoledLightCanvas(
                         center = center,
                         style = Stroke(width = strokePx),
                     )
+                    if (glowIntensity > 0.01f) {
+                        drawArc(
+                            color = currentColor.copy(alpha = brightness * glowIntensity * 0.4f),
+                            startAngle = startAngle,
+                            sweepAngle = 125f,
+                            useCenter = false,
+                            topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
+                            size = Size(ringRadius * 2f, ringRadius * 2f),
+                            style = Stroke(width = strokePx * glowSpread, cap = StrokeCap.Round),
+                        )
+                    }
                     drawArc(
                         color = currentColor.copy(alpha = brightness),
                         startAngle = startAngle,
@@ -225,22 +263,93 @@ fun AmoledLightCanvas(
                 LightStyle.EDGE_GLOW -> {
                     val wave = 0.25f + 0.75f * (0.5f - 0.5f * kotlin.math.cos(phase * 2f * Math.PI).toFloat())
                     val alpha = (brightness * wave).coerceIn(0.06f, 1f)
-                    val strokePx = (settings.sizeDp.dp.toPx() * 0.28f).coerceIn(4f, 24f)
                     val inset = strokePx / 2f + 2f
-                    val corner = 32.dp.toPx()
-                    drawRoundRect(
-                        color = currentColor.copy(alpha = alpha * 0.35f),
-                        topLeft = Offset(inset, inset),
-                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
-                        cornerRadius = CornerRadius(corner, corner),
-                        style = Stroke(width = strokePx * 2f),
-                    )
+                    val corner = settings.edgeCornerRadiusDp.dp.toPx()
+                    if (glowIntensity > 0.01f) {
+                        drawRoundRect(
+                            color = currentColor.copy(alpha = alpha * glowIntensity * 0.35f),
+                            topLeft = Offset(inset, inset),
+                            size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                            cornerRadius = CornerRadius(corner, corner),
+                            style = Stroke(width = strokePx * glowSpread),
+                        )
+                    }
                     drawRoundRect(
                         color = currentColor.copy(alpha = alpha),
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - inset * 2f, size.height - inset * 2f),
                         cornerRadius = CornerRadius(corner, corner),
                         style = Stroke(width = strokePx),
+                    )
+                }
+
+                LightStyle.STAR_SPARKLE -> {
+                    val wave = 0.30f + 0.70f * (0.5f - 0.5f * kotlin.math.cos(phase * 2f * Math.PI).toFloat())
+                    val alpha = (brightness * wave).coerceIn(0.06f, 1f)
+                    val outer = radiusPx * (0.95f + 0.25f * wave)
+                    val inner = outer * 0.26f
+
+                    if (glowIntensity > 0.01f) {
+                        val glowR = outer * glowSpread
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    currentColor.copy(alpha = alpha * glowIntensity * 0.75f),
+                                    Color.Transparent,
+                                ),
+                                center = center,
+                                radius = glowR,
+                            ),
+                            radius = glowR,
+                            center = center,
+                        )
+                    }
+
+                    val starPath = Path().apply {
+                        moveTo(center.x, center.y - outer)
+                        quadraticTo(center.x + inner, center.y - inner, center.x + outer, center.y)
+                        quadraticTo(center.x + inner, center.y + inner, center.x, center.y + outer)
+                        quadraticTo(center.x - inner, center.y + inner, center.x - outer, center.y)
+                        quadraticTo(center.x - inner, center.y - inner, center.x, center.y - outer)
+                        close()
+                    }
+                    drawPath(path = starPath, color = currentColor.copy(alpha = alpha))
+                }
+
+                LightStyle.SIDE_BARS -> {
+                    val wave = 0.25f + 0.75f * (0.5f - 0.5f * kotlin.math.cos(phase * 2f * Math.PI).toFloat())
+                    val alpha = (brightness * wave).coerceIn(0.06f, 1f)
+                    val barHeight = (size.height * (settings.sizeDp / 140f).coerceIn(0.15f, 0.85f))
+                    val barTop = (center.y - barHeight / 2f).coerceIn(16f, (size.height - barHeight - 16f).coerceAtLeast(16f))
+                    val barRadius = CornerRadius(strokePx, strokePx)
+
+                    // Left bar
+                    if (glowIntensity > 0.01f) {
+                        drawRoundRect(
+                            color = currentColor.copy(alpha = alpha * glowIntensity * 0.35f),
+                            topLeft = Offset(0f, barTop - strokePx),
+                            size = Size(strokePx * glowSpread, barHeight + strokePx * 2f),
+                            cornerRadius = barRadius,
+                        )
+                        drawRoundRect(
+                            color = currentColor.copy(alpha = alpha * glowIntensity * 0.35f),
+                            topLeft = Offset(size.width - strokePx * glowSpread, barTop - strokePx),
+                            size = Size(strokePx * glowSpread, barHeight + strokePx * 2f),
+                            cornerRadius = barRadius,
+                        )
+                    }
+                    drawRoundRect(
+                        color = currentColor.copy(alpha = alpha),
+                        topLeft = Offset(2f, barTop),
+                        size = Size(strokePx, barHeight),
+                        cornerRadius = barRadius,
+                    )
+                    // Right bar
+                    drawRoundRect(
+                        color = currentColor.copy(alpha = alpha),
+                        topLeft = Offset(size.width - strokePx - 2f, barTop),
+                        size = Size(strokePx, barHeight),
+                        cornerRadius = barRadius,
                     )
                 }
             }
