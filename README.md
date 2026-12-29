@@ -76,3 +76,9 @@ flowchart LR
 3. **Cihaz Profili & Uyumluluk Testi** ekranından fiziksel AMOLED cihazınızda 4 kritik doğrulama testini (kilit ekranı, anında sönme, derin Doze uyanması ve 8 saatlik pil ölçümü) kontrol edin.
 
 > **Teknik Dürüstlük Notu:** Android'in `STATE_OFF` durumunda standart uygulamaların panel kapalıyken bağımsız piksel yakması için genel bir API yoktur. Marka profilleri üretici kısıtlamalarını kaldırmaz; cihazınız için en uygun izin rehberini ve 3 kademeli stratejiyi seçer.
+
+---
+
+## Marka ve Logo Hakları
+
+Bu projenin kaynak kodu `MIT` lisansı kapsamındadır; ancak **`Lumora`** ve **`bykyo.`** marka adları, logoları, resmi uygulama ikonları ve banner görselleri bu açık kaynak lisansının **dışındadır** (tüm hakları saklıdır — bykyo.). Ayrıntılar için [BRAND_NOTICE.md](BRAND_NOTICE.md) ve [TRADEMARKS.md](TRADEMARKS.md) dosyalarına bakın.
