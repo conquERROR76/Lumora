@@ -228,6 +228,24 @@ fun SetupWizardScreen(
                         modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
+                if (activeProfile.autoStartHint != null) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { PermissionHelper.openAutoStartSettings(context) },
+                        border = BorderStroke(1.dp, BykyoColors.AccentPrimary),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = if (strings.isEnglish) {
+                                "Open ${activeProfile.skinName} Auto-Start Settings"
+                            } else {
+                                "${activeProfile.skinName} Otomatik Başlatma Ayarını Aç"
+                            },
+                            color = BykyoColors.AccentPrimary,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                }
             }
         }
 

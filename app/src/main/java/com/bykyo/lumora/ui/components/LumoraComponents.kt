@@ -30,6 +30,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.bykyo.lumora.ui.theme.BykyoColors
+import java.util.Locale
+
+val LocalAppLocale = staticCompositionLocalOf<Locale> { Locale.forLanguageTag("tr") }
 
 @Composable
 fun BrandLogoHeader(
@@ -112,8 +116,9 @@ fun LumoraSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
 ) {
+    val locale = LocalAppLocale.current
     Text(
-        text = title.uppercase(),
+        text = title.uppercase(locale),
         style = MaterialTheme.typography.labelMedium,
         color = BykyoColors.TextSecondary,
         modifier = modifier.padding(top = 8.dp, bottom = 6.dp, start = 2.dp),

@@ -49,6 +49,10 @@ object DeviceProfileRegistry {
                     "Diğer izinler > 'Kilit ekranında göster' ve 'Arka planda çalışırken açılır pencereleri görüntüle' izinlerini onaylayın.",
                     "Other permissions > allow 'Show on Lock screen' and 'Display pop-up windows while running in the background'.",
                 ),
+                LocalizedText(
+                    "Kilit ekranı flaşını sıfırlamak için: Ayarlar > Her zaman açık ekran ve Kilit ekranı > Bildirim efekti > 'Yok' seçin (bildirimde ekranı uyandırma kapalı olsun).",
+                    "To prevent lock-screen wake flash: Settings > Always-on display & Lock screen > Notification effect > select 'None'.",
+                ),
             ),
             lockScreenNotes = LocalizedText(
                 "HyperOS/MIUI arka plandan ekran açmayı varsayılan olarak engeller. Yukarıdaki iki ek izin verilmezse otomatik olarak Seviye 3 uyumluluk moduna geçilebilir.",

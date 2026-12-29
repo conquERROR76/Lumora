@@ -68,6 +68,11 @@ class AmoledLightActivity : ComponentActivity() {
             val activeItems by ActiveNotificationStore.activeNotifications.collectAsStateWithLifecycle()
             val sensorState by sensorMonitor.state.collectAsStateWithLifecycle()
 
+            // Remove the pre-wake pure-black curtain once our Compose frame is on screen
+            LaunchedEffect(Unit) {
+                window.decorView.postDelayed({ BlackCurtainOverlay.dismiss(this@AmoledLightActivity) }, 120L)
+            }
+
             LaunchedEffect(Unit) {
                 if (!isPreviewMode) {
                     ActiveNotificationStore.dismissOverlayEvents.collect {
@@ -135,6 +140,7 @@ class AmoledLightActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        BlackCurtainOverlay.dismiss(this)
         sensorMonitor.stop()
         val isPreviewMode = intent.getBooleanExtra(EXTRA_PREVIEW_MODE, false)
         if (!isPreviewMode && sessionStartMillis > 0L) {
@@ -173,6 +179,12 @@ class AmoledLightActivity : ComponentActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {

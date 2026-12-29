@@ -21,6 +21,7 @@ import android.view.Display
 import androidx.core.app.NotificationCompat
 import com.bykyo.lumora.core.data.LumoraPreferencesRepository
 import com.bykyo.lumora.core.display.AmoledLightActivity
+import com.bykyo.lumora.core.display.BlackCurtainOverlay
 import com.bykyo.lumora.core.engine.BatteryGuard
 import com.bykyo.lumora.core.engine.NotificationColorResolver
 import com.bykyo.lumora.core.engine.SleepScheduleEvaluator
@@ -228,14 +229,22 @@ class LumoraNotificationListenerService : NotificationListenerService() {
 
     private fun launchAmoledLightOverlay() {
         val intent = AmoledLightActivity.createLaunchIntent(this, previewMode = false)
+        val canDrawOverlays = PermissionHelper.canDrawOverlays(this)
 
+        // Attach a synchronous pure-black overlay BEFORE waking the screen so the OEM lock screen
+        // wallpaper/clock never flashes during Activity/Compose startup.
+        if (canDrawOverlays) {
+            BlackCurtainOverlay.show(this)
+        }
+
+        // Keep only the CPU awake while launching AmoledLightActivity; let the Activity itself
+        // turn the screen on (android:turnScreenOn + setTurnScreenOn) once its black window is ready.
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        @Suppress("DEPRECATION")
-        val wakeLock = pm?.newWakeLock(
-            PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
-            "Lumora:AmoledWake",
+        val cpuWakeLock = pm?.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "Lumora:AmoledLaunch",
         )
-        runCatching { wakeLock?.acquire(3500L) }
+        runCatching { cpuWakeLock?.acquire(2500L) }
 
         val launchedDirect = runCatching {
             startActivity(intent)
@@ -244,9 +253,9 @@ class LumoraNotificationListenerService : NotificationListenerService() {
             Log.w(TAG, "Direct startActivity failed: ${e.message}")
         }.getOrDefault(false)
 
-        Log.i(TAG, "launchAmoledLightOverlay direct=$launchedDirect canDrawOverlays=${PermissionHelper.canDrawOverlays(this)}")
+        Log.i(TAG, "launchAmoledLightOverlay direct=$launchedDirect canDrawOverlays=$canDrawOverlays")
 
-        if (!PermissionHelper.canDrawOverlays(this)) {
+        if (!launchedDirect || !canDrawOverlays) {
             postFullScreenFallback(intent)
         }
     }
