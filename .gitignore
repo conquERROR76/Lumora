@@ -13,3 +13,8 @@ signing.properties
 /keystore/
 *.keystore
 *.jks
+
+# Local planning notes and scripts
+PROJECT_SPEC.md
+ROADMAP.md
+UI_DESIGN_GUIDE.md
