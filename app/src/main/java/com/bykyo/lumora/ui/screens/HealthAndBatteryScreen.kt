@@ -124,7 +124,7 @@ fun HealthAndBatteryScreen(
             Spacer(Modifier.height(8.dp))
             LumoraSliderRow(
                 label = strings.autoOffLabel,
-                valueText = "${settings.autoTurnOffMinutes} dk",
+                valueText = "${settings.autoTurnOffMinutes} ${if (strings.isEnglish) "min" else "dk"}",
                 value = settings.autoTurnOffMinutes.toFloat(),
                 valueRange = 1f..60f,
                 onValueChange = { v ->

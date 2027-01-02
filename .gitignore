@@ -13,6 +13,8 @@ signing.properties
 /keystore/
 *.keystore
 *.jks
+dist/
+*.aab
 
 # Local planning notes and scripts
 PROJECT_SPEC.md

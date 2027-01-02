@@ -1,5 +1,6 @@
 package com.bykyo.lumora.core.util
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -37,6 +38,20 @@ object PermissionHelper {
         return pm.isIgnoringBatteryOptimizations(context.packageName)
     }
 
+    /**
+     * True when the installed build declares [permission] in its manifest. The Google Play build
+     * leaves out some permissions that the GitHub build has.
+     */
+    fun isPermissionDeclared(context: Context, permission: String): Boolean = runCatching {
+        context.packageManager
+            .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            .requestedPermissions
+            ?.contains(permission) == true
+    }.getOrDefault(false)
+
+    fun canUseFullScreenFallback(context: Context): Boolean =
+        isPermissionDeclared(context, Manifest.permission.USE_FULL_SCREEN_INTENT)
+
     fun canDrawOverlays(context: Context): Boolean = Settings.canDrawOverlays(context)
 
     fun overlayPermissionSettingsIntent(context: Context): Intent =
@@ -51,6 +66,12 @@ object PermissionHelper {
         }
 
     fun batteryOptimizationSettingsIntent(context: Context): Intent {
+        // Without the permission the direct request dialog is not allowed; open the system list instead.
+        if (!isPermissionDeclared(context, Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)) {
+            return Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
         return Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
             data = Uri.parse("package:${context.packageName}")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

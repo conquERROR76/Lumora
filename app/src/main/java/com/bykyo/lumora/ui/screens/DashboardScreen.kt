@@ -48,6 +48,7 @@ fun DashboardScreen(
     detectedDevice: DetectedDeviceInfo,
     notificationAccessGranted: Boolean,
     listenerConnected: Boolean,
+    overlayPermissionMissing: Boolean,
     activeNotificationsCount: Int,
     onToggleMaster: (Boolean) -> Unit,
     onLaunchLivePreview: () -> Unit,
@@ -95,7 +96,9 @@ fun DashboardScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 StatusPill(
-                    text = if (notificationAccessGranted && listenerConnected) {
+                    text = if (notificationAccessGranted && overlayPermissionMissing) {
+                        strings.overlayPermMissing
+                    } else if (notificationAccessGranted && listenerConnected) {
                         strings.serviceConnected
                     } else if (notificationAccessGranted) {
                         if (settings.masterEnabled) strings.active else strings.paused
@@ -103,7 +106,7 @@ fun DashboardScreen(
                         strings.serviceDisconnected
                     },
                     dotColor = when {
-                        !notificationAccessGranted -> BykyoColors.StatusWarning
+                        !notificationAccessGranted || overlayPermissionMissing -> BykyoColors.StatusWarning
                         settings.masterEnabled -> BykyoColors.StatusSuccess
                         else -> BykyoColors.TextSecondary
                     },

@@ -203,7 +203,11 @@ fun SetupWizardScreen(
 
             PermissionStepRow(
                 title = strings.overlayPermTitle,
-                description = strings.overlayPermDesc,
+                description = if (PermissionHelper.canUseFullScreenFallback(context)) {
+                    strings.overlayPermDesc
+                } else {
+                    strings.overlayPermRequiredDesc
+                },
                 granted = overlayPermissionGranted,
                 grantedLabel = strings.granted,
                 grantActionLabel = strings.grantNow,

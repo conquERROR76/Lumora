@@ -225,6 +225,8 @@ private fun LumoraRootApp(
                         detectedDevice = detectedDevice,
                         notificationAccessGranted = notifAccessGranted,
                         listenerConnected = listenerConnected,
+                        overlayPermissionMissing = !overlayGranted &&
+                            !PermissionHelper.canUseFullScreenFallback(context),
                         activeNotificationsCount = activeNotifications.size,
                         onToggleMaster = { enabled ->
                             repository.update { it.copy(masterEnabled = enabled) }

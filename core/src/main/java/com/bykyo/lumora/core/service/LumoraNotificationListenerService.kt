@@ -256,7 +256,11 @@ class LumoraNotificationListenerService : NotificationListenerService() {
         Log.i(TAG, "launchAmoledLightOverlay direct=$launchedDirect canDrawOverlays=$canDrawOverlays")
 
         if (!launchedDirect || !canDrawOverlays) {
-            postFullScreenFallback(intent)
+            if (PermissionHelper.canUseFullScreenFallback(this)) {
+                postFullScreenFallback(intent)
+            } else {
+                Log.w(TAG, "Light needs the display-over-other-apps permission in this build")
+            }
         }
     }
 

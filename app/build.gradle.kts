@@ -23,6 +23,17 @@ val hasReleaseSigning = releaseStoreFilePath != null &&
     releaseKeyPassword != null &&
     file(releaseStoreFilePath).exists()
 
+// Separate upload key for Google Play (Play App Signing re-signs the delivered APKs).
+val playStoreFilePath = signingProp("LUMORA_PLAY_STORE_FILE")
+val playStorePassword = signingProp("LUMORA_PLAY_STORE_PASSWORD")
+val playKeyAlias = signingProp("LUMORA_PLAY_KEY_ALIAS")
+val playKeyPassword = signingProp("LUMORA_PLAY_KEY_PASSWORD")
+val hasPlaySigning = playStoreFilePath != null &&
+    playStorePassword != null &&
+    playKeyAlias != null &&
+    playKeyPassword != null &&
+    file(playStoreFilePath).exists()
+
 android {
     namespace = "com.bykyo.lumora"
     compileSdk = 36
@@ -48,6 +59,34 @@ android {
                 enableV4Signing = false
             }
         }
+        if (hasPlaySigning) {
+            create("playUpload") {
+                storeFile = file(playStoreFilePath!!)
+                storePassword = playStorePassword
+                keyAlias = playKeyAlias
+                keyPassword = playKeyPassword
+            }
+        }
+    }
+
+    // github: APK published on GitHub Releases, unchanged behaviour.
+    // playStore: AAB for Google Play, without the permissions removed in src/playStore/AndroidManifest.xml.
+    // Signing is set per flavor because a signingConfig on the build type would override it.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") {
+            dimension = "distribution"
+            isDefault = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+        create("playStore") {
+            dimension = "distribution"
+            if (hasPlaySigning) {
+                signingConfig = signingConfigs.getByName("playUpload")
+            }
+        }
     }
 
     buildTypes {
@@ -59,9 +98,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            if (hasReleaseSigning) {
-                signingConfig = signingConfigs.getByName("release")
-            }
         }
     }
 
